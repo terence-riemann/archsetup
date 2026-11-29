@@ -40,10 +40,14 @@ Even though my /home directory is sufficiently large to host a 32gb swap file, t
 
 First we create the swap file:
 ```bash
-sudo fallocate -l 24G /swapfile --creates a file called /swapfile in the root directory, reserving 24gb.
-sudo chmod 600 /swapfile --restricts access to the file to the root. user and restricts reading or modifying the swap file.
-sudo mkswap /swapfile --formats the file into a swap-space format.
-sudo swapon /swapfile --activates swap file.
+# creates a file called /swapfile in the root directory, reserving 24gb.
+sudo fallocate -l 24G /swapfile
+# restricts access to the file to the root and restricts reading or modifying the swap file.
+sudo chmod 600 /swapfile
+# formats the file into a swap-space format.
+sudo mkswap /swapfile
+# activates swap file.
+sudo swapon /swapfile
 ```
 We can see the swap file now in the system:
 ```bash
@@ -51,31 +55,32 @@ swapon --show
 ```
 We need it to activate automatically on boot:
 ```bash
-sudo nvim /etc/fstab --config file that tell the system what file systems and swap spaces to mount or enable on startup.
--- none - no mount point needed, swap - identifies it as a swap space, defaults - uses defaults mount/activation options, 0 - excludes it from the dump backup utility, 0 - disables file system checking (fsck)
+# edit config file that tell the system what file systems and swap spaces to mount or enable on startup.
+sudo nvim /etc/fstab
+# none - no mount point needed, swap - identifies it as a swap space, defaults - uses defaults mount/activation options, 0 - excludes it from the dump backup utility, 0 - disables file system checking (fsck)
 # In nvim, add: /swapfile none swap defaults 0 0
 ```
 Now the /swapfile is enabled every time on startup.
 
 Now run the following commands:
 ```bash
--- findmnt - displays mounted filesystems, -n - hides column headings, -o - displays only the file system UUID, -T /swapfile - finds which file system contains /swapfile.
-# Finds the file system partition where the swap file is stored
+# findmnt - displays mounted filesystems, -n - hides column headings, -o - displays only the file system UUID, -T /swapfile - finds which file system contains /swapfile.
+# finds the file system partition where the swap file is stored
 findmnt -no UUID -T /swapfile.
--- filefrage - examines file fragmentation, -v - displays detailed information, /swapfile - the file being examined.
-# Display file fragmentation and disk regions occupied by the file. We will need ... 
+# filefrage - examines file fragmentation, -v - displays detailed information, /swapfile - the file being examined.
+# displays file fragmentation and disk regions occupied by the file. 
 sudo filefrag -v /swapfile
--- grep - searches for matching text, '^HOOKS=' - matches lines beginning with HOOKS=, /etc/mkinitcpio.conf - config file for generating the initial ram file system.
-# Checks which components of Linux loads during early boot.
+# grep - searches for matching text, '^HOOKS=' - matches lines beginning with HOOKS=, /etc/mkinitcpio.conf - config file for generating the initial ram file system.
+# checks which components of Linux loads during early boot.
 grep '^HOOKS=' /etc/mkinitcpio.conf
-# Display the default kernel boot parameters configured in GRUB. Will need certain parameters for swap-file hibernation.
+# displays the default kernel boot parameters configured in GRUB. Will need certain parameters for swap-file hibernation.
 grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub
--- stat - displays file system information, -f - displays file system details rather than file details, -c - formats the output, %S - reports the fundamental block size.
-# Display file system's block size. Necessary for calculation 'swap-file offsets'.
+# stat - displays file system information, -f - displays file system details rather than file details, -c - formats the output, %S - reports the fundamental block size.
+# displays file system's block size. Necessary for calculation 'swap-file offsets'.
 stat -f -c 'Filesystem block size: %S' /
-# Display 'memory page size' used by the operating system.
+# displays 'memory page size' used by the operating system.
 getconf PAGESIZE
-# Display currently active swap devices and files.
+# displays currently active swap devices and files.
 swapon --show
 ```
 We use the output of that to then configure GRUB correctly. The output of 
@@ -101,17 +106,17 @@ sudo nvim /etc/default/grub
 ```
 Then we do some refreshes:
 ```bash
-# Regenerate GRUB and initramfs (ram file system for completeness).
+# regenerates GRUB and initramfs (ram file system for completeness).
 sudo grub-mkconfig -o /boot/grub/grub.cfg
 sudo mkinitcpio -P
 ```
 Then reboot. Do some checks to see everything went fine:
 ```bash
-# Display the resume and resume_offset parameters.
+# displays the resume and resume_offset parameters.
 cat /proc/cmdline
-# Displays the device identifier (major:minor device number identifying a block device) that the Linux kernel is configured to use when resuming from hibernation. The following should correspond (in the second number of the output) to the partition where /swapfile is (where the root partition is).
+# displays the device identifier (major:minor device number identifying a block device) that the Linux kernel is configured to use when resuming from hibernation. The following should correspond (in the second number of the output) to the partition where /swapfile is (where the root partition is).
 cat /sys/power/resume
-# Check the resume_offset paramter (again).
+# checks the resume_offset paramter (again).
 cat /sys/power/resume_offset
 ```
 You can test hibernation:
@@ -126,7 +131,7 @@ We want the laptop to then suspend-then-hibernate when we close the lid. We also
 
 We use systemd to configure this. logind handles lid events:
 ```bash
-# Create a directory for the config for lid events.
+# creates a directory for the config for lid events.
 sudo mkdir -p /etc/systemd/logind.conf.d
 sudo nvim /etc/systemd/logind.conf.d/lid.conf
 # In nvim: [Login]
@@ -136,12 +141,12 @@ sudo nvim /etc/systemd/logind.conf.d/lid.conf
 ```
 Then, we change the time it takes for sleep to transition to hibernation:
 ```bash
-# Create a directory for sleep configuration
+# creates a directory for sleep configuration
 sudo mkdir -p /etc/systemd/sleep.conf.d
 sudo nvim /etc/systemd/sleep.conf.d/hibernate.conf
 # In nvim: [Sleep]
 # HibernateDelaySec=45min
 sudo reboot
-# Check that systemd recognises the mode. It should display Loaded: loaded.
+# checks that systemd recognises the mode. It should display Loaded: loaded.
 systemctl status systemd-suspend-then-hibernate.service
 ```
