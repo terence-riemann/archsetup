@@ -225,5 +225,22 @@ Essentially, zsh wants to keep track of recently visited directories but has no 
 ```bash
 mkdir -p ~/.local/share/zsh
 touch ~/.local/share/zsh/chpwd-recent-dirs # touch - creates an empty file if it doesn't already exist named chpwd-recent-dirs as zsh is trying to access this as per the error
-
 ```
+For scrolling using the trackpad, the setting in the setup file is for 'traditional scrolling' which is different to 'natural' scrolling which I'm used to (from Windows I guess (?)). So we edit the hyprland.lua file (/.config/hypr/hyprland.lua) that looks like this:
+```lua
+---- INPUT ----
+
+hl.config({
+    input = {
+        kb_layout = "us",
+        follow_mouse = 1,
+        sensitivity = 0.5,
+
+        touchpad = {
+            natural_scroll = false,
+            tap_to_click = true,
+        },
+    },
+})
+```
+Change natural_scroll = false to true to fix that.
