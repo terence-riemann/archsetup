@@ -37,63 +37,111 @@ When putting the laptop to sleep, the session is frozen on your ram and the lapt
 df -h /
 ```
 Even though my /home directory is sufficiently large to host a 32gb swap file, the /home directory would need access to things deep into the system which we can grant but would cause a security risk if compromised. 
+
+First we create the swap file:
 ```bash
-# create it
-sudo fallocate -l 24G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-#verify it
+sudo fallocate -l 24G /swapfile --creates a file called /swapfile in the root directory, reserving 24gb.
+sudo chmod 600 /swapfile --restricts access to the file to the root. user and restricts reading or modifying the swap file.
+sudo mkswap /swapfile --formats the file into a swap-space format.
+sudo swapon /swapfile --activates swap file.
+```
+We can see the swap file now in the system:
+```bash
 swapon --show
-# Make the file persistent
-# Open
-sudo nvim /etc/fstab
-# Add in nvim : /swapfile none swap defaults 0 0
-# For chatGPT
-findmnt -no UUID -T /swapfile
+```
+We need it to activate automatically on boot:
+```bash
+sudo nvim /etc/fstab --config file that tell the system what file systems and swap spaces to mount or enable on startup.
+-- none - no mount point needed, swap - identifies it as a swap space, defaults - uses defaults mount/activation options, 0 - excludes it from the dump backup utility, 0 - disables file system checking (fsck)
+# In nvim, add: /swapfile none swap defaults 0 0
+```
+Now the /swapfile is enabled every time on startup.
+
+Now run the following commands:
+```bash
+-- findmnt - displays mounted filesystems, -n - hides column headings, -o - displays only the file system UUID, -T /swapfile - finds which file system contains /swapfile.
+# Finds the file system partition where the swap file is stored
+findmnt -no UUID -T /swapfile.
+-- filefrage - examines file fragmentation, -v - displays detailed information, /swapfile - the file being examined.
+# Display file fragmentation and disk regions occupied by the file. We will need ... 
 sudo filefrag -v /swapfile
+-- grep - searches for matching text, '^HOOKS=' - matches lines beginning with HOOKS=, /etc/mkinitcpio.conf - config file for generating the initial ram file system.
+# Checks which components of Linux loads during early boot.
 grep '^HOOKS=' /etc/mkinitcpio.conf
+# Display the default kernel boot parameters configured in GRUB. Will need certain parameters for swap-file hibernation.
 grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub
+-- stat - displays file system information, -f - displays file system details rather than file details, -c - formats the output, %S - reports the fundamental block size.
+# Display file system's block size. Necessary for calculation 'swap-file offsets'.
 stat -f -c 'Filesystem block size: %S' /
+# Display 'memory page size' used by the operating system.
 getconf PAGESIZE
+# Display currently active swap devices and files.
 swapon --show
-# Configure GRUB
+```
+We use the output of that to then configure GRUB correctly. The output of 
+```bash
+findmnt -no UUID -T /swapfile
+```
+gives the file system partition containing /swapfile. In our GRUB configuration, we will then amend with the output (later):
+```
+resume= 'output'
+```
+so Linux knows which file system partition will contain our hibernation image. Then we specify the physical location by the physical offset of extent 0 in 
+```bash
+sudo filefrag -v /swapfile
+```
+The block and memory page sizes we have (4096 bytes) makes calculating the physical offset for 'resume' straightforward (that will go in GRUB). We just use the exact physical offset of extent 0. We then amend GRUB again with the following:
+```bash
+resume_offset= 'physical offset of extent 0'
+```
+Finally, to do the update of the GRUB configuration:
+```bash
 sudo nvim /etc/default/grub
-# Edit in nvim: Change GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet" to GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet resume=UUID=ae66e9e8-5f73-4d1e-a2ce-8ac1e09133a8 resume_offset=14551040"
-# Regenerate GRUB
+# In nvim: Change GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet" to GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet resume=UUID= partition with /swapfile resume_offset= physical offset of extent 0"
+```
+Then we do some refreshes:
+```bash
+# Regenerate GRUB and initramfs (ram file system for completeness).
 sudo grub-mkconfig -o /boot/grub/grub.cfg
-# 'Regenerate the initramfs for completeness'
 sudo mkinitcpio -P
-# Reboot and reverify
-sudo reboot
+```
+Then reboot. Do some checks to see everything went fine:
+```bash
+# Display the resume and resume_offset parameters.
 cat /proc/cmdline
-# You should see both resume= and resume_offset=
+# Displays the device identifier (major:minor device number identifying a block device) that the Linux kernel is configured to use when resuming from hibernation. The following should correspond (in the second number of the output) to the partition where /swapfile is (where the root partition is).
 cat /sys/power/resume
+# Check the resume_offset paramter (again).
 cat /sys/power/resume_offset
-# Should see the physical_offset of extent 0 from sudo filefrag -v /swapfile
-# Test hibernation
+```
+You can test hibernation:
+```bash
 systemctl hibernate
-# If it fails check:
+```
+If it fails, check:
+```bash
 journalctl -b -u systemd-hibernate.service
 ```
-We want the laptop to then suspend-then-hibernate when we close the lid. We also want the time between sleeping to hibernating to be 30 mins.
+We want the laptop to then suspend-then-hibernate when we close the lid. We also want the time between sleeping to hibernating to be 30 mins. This is fairly straightfoward.
+
+We use systemd to configure this. logind handles lid events:
 ```bash
-# Create a directory for the config for lid events
+# Create a directory for the config for lid events.
 sudo mkdir -p /etc/systemd/logind.conf.d
 sudo nvim /etc/systemd/logind.conf.d/lid.conf
 # In nvim: [Login]
-HandleLidSwitch=suspend-then-hibernate
-HandleLidSwitchExternalPower=suspend-then-hibernate
-HandleLidSwitchDocked=suspend-then-hibernate
+# HandleLidSwitch=suspend-then-hibernate
+# HandleLidSwitchExternalPower=suspend-then-hibernate
+# HandleLidSwitchDocked=suspend-then-hibernate
+```
+Then, we change the time it takes for sleep to transition to hibernation:
+```bash
 # Create a directory for sleep configuration
 sudo mkdir -p /etc/systemd/sleep.conf.d
 sudo nvim /etc/systemd/sleep.conf.d/hibernate.conf
 # In nvim: [Sleep]
-HibernateDelaySec=45min
+# HibernateDelaySec=45min
 sudo reboot
-# Check that systemd recognises the mode
+# Check that systemd recognises the mode. It should display Loaded: loaded.
 systemctl status systemd-suspend-then-hibernate.service
-# Check your kernel supports both operations
-cat /sys/power/state
-cat /sys/power/disk 
 ```
