@@ -256,7 +256,7 @@ nvim ~/.config/quickshell/Bar.qml
 ```
 In the .qml file:
 ```qml
-/* Directly below: 'property bool batTest: false; property int batTestPct: 60; property bool batTestCharging: false' add: /*
+/* Directly below: 'property bool batTest: false; property int batTestPct: 60; property bool batTestCharging: false' add: */
 readonly property var batteryList: batTest ? [null]
     : UPower.devices.values.filter(d => d.isLaptopBattery && d.isPresent)
 ```
@@ -264,7 +264,7 @@ Then:
 ```qml
 /* Find: 'Component {
     id: batteryC' and select the entire battery component, ending immediately before: Component {
-    id: brightC. Replace the battery component with: /*
+    id: brightC. Replace the battery component with: */
 
 Component {
     id: batteryC
