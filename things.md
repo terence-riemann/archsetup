@@ -1,3 +1,8 @@
+# Tricks
+To run something in the terminal without it outputting log messages and keep it separate from the app:
+```bash
+app >/dev/null 2>&1 & disown
+```
 # Manually Reading USBs
 To read USBs on Arch, there are many applications that help do this. When your archlinux install is barebones, there is a way to do it manually:
 
