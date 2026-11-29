@@ -371,19 +371,3 @@ cp ~/.config/quickshell/Bar.qml.bak ~/.config/quickshell/Bar.qml
 qs kill
 qs
 ```
-This worked fine but I got some external errors after restarting quickshell:
-```
-❯ qs kill
-qs
-Killed 6hbxg9pt
-  WARN: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
-
-  INFO: Launching config: "/home/GeneTakavich/.config/quickshell/shell.qml"
-  INFO: Shell ID: "cda1b5f4a1e82188761b8304c645d873" Path ID "cda1b5f4a1e82188761b8304c645d873"
-  INFO: Saving logs to "/run/user/1000/quickshell/by-id/oio3dwn9pt/log.qslog"
- DEBUG qml: [tabler] status: 1 name: TablerIconsBar
-  INFO: Configuration Loaded
-  WARN: Could not load icon "image-missing" at size QSize(15, 15) from request
-  WARN: Could not load icon "image-missing" at size QSize(20, 20) from request
-```
-Firstly, we must rebuilt Quickshell. I am not sure why as of right now.
