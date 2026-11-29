@@ -244,3 +244,129 @@ hl.config({
 })
 ```
 Change natural_scroll from false to true to fix that.
+We have two batteries on the laptop but the sidebar only displays the battery of (guessing) the internal battery. After feeding chatgpt a bunch of ouputs of recommended commands, it gave me the following to allow for a display of both batteries.
+
+First back up our bar setup:
+```bash
+cp ~/.config/quickshell/Bar.qml ~/.config/quickshell/Bar.qml.bak
+```
+Then we create a battery list instead of selecting the first battery that is observed by the system:
+```bash
+nvim ~/.config/quickshell/Bar.qml
+```
+In the .qml file:
+```qml
+# Directly below: 'property bool batTest: false; property int batTestPct: 60; property bool batTestCharging: false' add:
+readonly property var batteryList: batTest ? [null]
+    : UPower.devices.values.filter(d => d.isLaptopBattery && d.isPresent)
+```
+Then:
+```qml
+# Find: 'Component {
+    id: batteryC' and select the entire battery component, ending immediately before: Component {
+    id: brightC. Replace the battery component with:
+
+Component {
+    id: batteryC
+
+    Item {
+        id: batteryContainer
+
+        implicitWidth: root.vertical
+            ? root.panelThick
+            : batteryLane.implicitWidth
+
+        implicitHeight: root.vertical
+            ? batteryLane.implicitHeight
+            : root.panelThick
+
+        Lane {
+            id: batteryLane
+            anchors.centerIn: parent
+            gap: Math.round(4 * root.bs)
+
+            Repeater {
+                model: root.batteryList
+
+                delegate: Mod {
+                    id: bat
+
+                    required property var modelData
+                    required property int index
+
+                    readonly property int pct: root.batTest
+                        ? root.batTestPct
+                        : Math.round(modelData.percentage * 100)
+
+                    readonly property bool charging: root.batTest
+                        ? root.batTestCharging
+                        : modelData.state === UPowerDeviceState.Charging
+                          || modelData.state === UPowerDeviceState.PendingCharge
+                          || modelData.state === UPowerDeviceState.FullyCharged
+
+                    readonly property bool low: !charging
+                        && pct <= cfg.batLowPct
+
+                    readonly property int remainingTime: root.batTest
+                        ? 0
+                        : charging ? modelData.timeToFull : modelData.timeToEmpty
+
+                    readonly property string batteryStatus: root.batTest
+                        ? "Test mode"
+                        : modelData.state === UPowerDeviceState.FullyCharged
+                            ? "Fully charged"
+                            : charging ? "Charging" : "Discharging"
+
+                    meter: true
+                    mid: "battery"
+
+                    ringOn: cfg.batRing
+                    labelOn: cfg.batLabel || !cfg.batRing
+                    labelText: "BAT" + (index + 1)
+
+                    numText: String(pct) + "%"
+
+                    ringLevel: pct / 100
+                    ringGlyph: charging ? "\u26A1" : "\uDB80\uDC79"
+
+                    plainGlyph: charging
+                        ? "\u26A1"
+                        : root.batGlyphsV[
+                            Math.max(0, Math.min(10, Math.round(pct / 10)))
+                          ]
+
+                    warning: low
+                    tone: charging ? "active" : "normal"
+
+                    tip: labelText + ": " + pct + "% · "
+                        + batteryStatus
+                        + (remainingTime > 0
+                            ? " · " + root.fmtTime(remainingTime)
+                                + (charging ? " to full" : " remaining")
+                            : "")
+
+                    primaryHint: "Battery " + (index + 1)
+                    secondaryHint: "Battery status"
+
+                    Component.onCompleted: {
+                        if (root.batTest)
+                            return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+```
+Then restart Quickshell:
+```bash
+qs kill
+qs
+```
+If anything goes wrong, we can restore the backup:
+```bash
+cp ~/.config/quickshell/Bar.qml.bak ~/.config/quickshell/Bar.qml
+qs kill
+qs
+```
