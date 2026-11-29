@@ -243,4 +243,4 @@ hl.config({
     },
 })
 ```
-Change natural_scroll = false to true to fix that.
+Change natural_scroll from false to true to fix that.
