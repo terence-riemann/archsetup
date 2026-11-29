@@ -23,7 +23,7 @@ When you are done, you need to unmount the drive before removing the usb:
 sudo umount /mnt/usb
 ```
 # File management
-To 'cut and paste' (move a file)
+To 'cut and paste' (move a file):
 ```bash
 mv path/to/file destination/folder
 ```
