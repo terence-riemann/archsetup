@@ -76,3 +76,24 @@ systemctl hibernate
 # If it fails check:
 journalctl -b -u systemd-hibernate.service
 ```
+We want the laptop to then suspend-then-hibernate when we close the lid. We also want the time between sleeping to hibernating to be 30 mins.
+```bash
+# Create a directory for the config for lid events
+sudo mkdir -p /etc/systemd/logind.conf.d
+sudo nvim /etc/systemd/logind.conf.d/lid.conf
+# In nvim: [Login]
+HandleLidSwitch=suspend-then-hibernate
+HandleLidSwitchExternalPower=suspend-then-hibernate
+HandleLidSwitchDocked=suspend-then-hibernate
+# Create a directory for sleep configuration
+sudo mkdir -p /etc/systemd/sleep.conf.d
+sudo nvim /etc/systemd/sleep.conf.d/hibernate.conf
+# In nvim: [Sleep]
+HibernateDelaySec=45min
+sudo reboot
+# Check that systemd recognises the mode
+systemctl status systemd-suspend-then-hibernate.service
+# Check your kernel supports both operations
+cat /sys/power/state
+cat /sys/power/disk 
+```
