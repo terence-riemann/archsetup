@@ -32,6 +32,10 @@ To 'cut and paste' (move a file):
 ```bash
 mv path/to/file destination/folder
 ```
+The same command can also be used to rename a directory
+```bash
+mv old/name/of/directory new/name/of/directory
+```
 To remove a file:
 ```bash
 rm filename
