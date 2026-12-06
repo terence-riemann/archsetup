@@ -159,3 +159,29 @@ sudo reboot
 # checks that systemd recognises the mode. It should display Loaded: loaded.
 systemctl status systemd-suspend-then-hibernate.service
 ```
+# Connecting to UniWireless
+The instructions for connecting to UniWireless on a Linux machine are here: https://www.unimelb.edu.au/wireless/uniwireless. However, these need to be manually inputed using nmcli. Based on those instructions, we have to do the following:
+```bash
+nmcli connection add type wifi con-name UniWireless ifname "*" ssid UniWireless
+nmcli connection modify UniWireless wifi-sec.key-mgmt wpa-eap 802-1x.eap peap 802-1x.phase2-auth mschapv2 802-1x.identity "ENTER_UNIMELB_USERNAME" 802-1x.password "ENTER_UNIMLEB_PASSWORD" 802-1x.anonymous-identity ""
+```
+My Brave browser was having DNS errors loading websites. I did ping tests which were successful: 
+```bash
+ping -c 3 1.1.1.1
+ping -c google.com
+```
+Brave has a 'Use secure DNS' setting that I couldn't deselect in the security settings. There was a message saying either an admin (organisation) or policy was managing my browser. I checked my policies:
+```brave
+brave://policy
+```
+I had a policy called 'DNSOverHttps' uses the AdGuard's DNS-over-HTTPS instead of the DNS servers of Unimelb. To change this policy, we have to find the file that configures these policies. Since the 'DnsOverHttpsTemplates' has policy value 'https://dns.adguard-dns.com/dns-query', we run the following:
+```bash
+ sudo grep -R -n "dns.adguard-dns.com" /etc /usr/lib 2>/dev/null
+```
+Once we have the location, we back the JSON file up and remove the 'DNSOverHttps' policies present in the JSON file. NOTE: Do note back up the file into the same location as the actual file. Brave will read both policy files in that case and not enact any changes made to the actual policy file.
+```bash
+sudo cp /etc/brave/policies/managed/policies.json /etc/brave/policies/managed/policies.json.bak
+sudo mv /etc/brave/policies/managed/policies.json.bak /etc/brave/policies/policies.json.bak
+sudo nvim /etc/brave/policies/managed/policies.json
+```
+Then reload Brave. This is caused almost certainly by getting the 'debloated' Brave from pacman.
