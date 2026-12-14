@@ -124,3 +124,28 @@ set smooth-scroll true -- Smooth scrolling instead of abrupt scrolling between p
 set scroll-step 50 -- Speed of scroll.
 set statusbar-basename true -- Displays just the PDF filename in the status bar rather than its full path.
 ```
+# PythonTeX
+To write LaTeX notes with Python codes blocks and output in it, we use pythontex. pythontex is already installed through our prior texlive installation. We also installed Python prior when we installed Archlinux. When I tried using pythontex in latex, the following would compile:
+```tex
+??PythonTeX??
+```
+When I ran pythontex lecture1.tex in the terminal, it said the pygment module is missing. PythonTeX depends on the pygment package. After installing it, it runs good as long as the python packages used are also installed.
+```bash
+sudo pacman -S python-pygments
+```
+The workflow goes:
+```bash
+pdflatex lecture1.tex -- compile the LaTeX document
+pythontex lecture1.tex -- run the Python code
+pdflatex lecture1.tex -- recompile the LaTeX document
+```
+We also want the Python code to automatically rerun when we are in continuous compile mode so every time we edit and save, instead of doing 3 manual commands, the Python code is automatically rerun as the recompilation happens. To do this, in the project directory, add a .latexmkrc file with the following:
+```perl
+# Automatically execute PythonTeX
+add_cus_dep('pytxcode', 'tex', 0, 'pythontex');
+
+sub pythontex {
+    return system("pythontex \"$_[0]\"");
+}
+```
+Restart nvim, and you should be good to go!
