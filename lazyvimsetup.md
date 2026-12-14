@@ -49,6 +49,7 @@ require("lazy").setup({
   checker = { enabled = true },
 })
 ```
+# VimTex
 Any extra plugins (like VimTeX) will be put in a .lua file in lua/plugins. For VimTeX (https://github.com/lervag/vimtex), we add a plugin spec like this from the github:
 ```lua
 {
